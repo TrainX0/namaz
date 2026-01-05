@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Время Намаза</title>
+    <style>
+        /* --- CSS STYLES --- */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            /* Фоновое изображение Каабы */
+            background-image: url('https://images.unsplash.com/photo-1564769662533-4f00a87b4056?q=80&w=1944&auto=format&fit=crop');
+            /* Настройки фона, чтобы он красиво заполнял экран */
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            background-attachment: fixed;
+            
+            color: white;
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        /* Затемняющий слой для читаемости текста поверх фото */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.75); /* 75% затемнение черным */
+            z-index: 1;
+        }
+
+        /* Контейнер контента */
+        .container {
+            position: relative;
+            z-index: 2;
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 10px;
+            font-weight: 300;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+
+        .location-info {
+            font-size: 0.9rem;
+            color: #ddd;
+            margin-bottom: 20px;
+        }
+
+        /* Список времени намаза */
+        .prayer-list {
+            list-style: none;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 10px;
+            backdrop-filter: blur(5px);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+
+        .prayer-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s ease;
+        }
+
+        .prayer-item:last-child {
+            border-bottom: none;
+        }
+
+        .prayer-name {
+            font-size: 1.2rem;
+            font-weight: 500;
+        }
+
+        .prayer-time {
+            font-size: 1.4rem;
+            font-weight: 700;
+            font-variant-numeric: tabular-nums; /* Моноширинные цифры */
+        }
+
+        /* Подсветка текущего/следующего намаза */
+        .prayer-item.active {
+            background: rgba(46, 204, 113, 0.3); /* Зеленоватый фон */
+            border-left: 4px solid #2ecc71;
+            padding-left: 11px; /* Компенсация границы */
+            color: #fff;
+            font-weight: bold;
+        }
+
+        /* Переключатель Азана */
+        .controls {
+            margin-top: 25px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 60px;
+            height: 34px;
+        }
+
+        .switch input { 
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #ccc;
+            transition: .4s;
+            border-radius: 34px;
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 26px;
+            width: 26px;
+            left: 4px;
+            bottom: 4px;
+            background-color: white;
+            transition: .4s;
+            border-radius: 50%;
+        }
+
+        input:checked + .slider {
+            background-color: #2ecc71;
+        }
+
+        input:checked + .slider:before {
+            transform: translateX(26px);
+        }
+
+        .status-text {
+            font-size: 0.9rem;
+            color: #bbb;
+        }
+
+        /* Спиннер загрузки */
+        .loader {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border-top: 4px solid #2ecc71;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 20px auto;
+            display: none; /* Скрыт по умолчанию */
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="overlay"></div>
+
+    <div class="container">
+        <h1>Время Намаза</h1>
+        <div id="location-text" class="location-info">Определение местоположения...</div>
+        
+        <div id="loader" class="loader"></div>
+
+        <ul class="prayer-list" id="prayer-list">
+            <li class="prayer-item" id="row-Fajr">
+                <span class="prayer-name">Фаджр</span>
+                <span class="prayer-time">--:--</span>
+            </li>
+            <li class="prayer-item" id="row-Dhuhr">
+                <span class="prayer-name">Зухр</span>
+                <span class="prayer-time">--:--</span>
+            </li>
+            <li class="prayer-item" id="row-Asr">
+                <span class="prayer-name">Аср</span>
+                <span class="prayer-time">--:--</span>
+            </li>
+            <li class="prayer-item" id="row-Maghrib">
+                <span class="prayer-name">Магриб</span>
+                <span class="prayer-time">--:--</span>
+            </li>
+            <li class="prayer-item" id="row-Isha">
+                <span class="prayer-name">Иша</span>
+                <span class="prayer-time">--:--</span>
+            </li>
+        </ul>
+
+        <div class="controls">
+            <span class="status-text">Азан</span>
+            <label class="switch">
+                <input type="checkbox" id="adhan-toggle">
+                <span class="slider"></span>
+            </label>
+        </div>
+        
+        <div style="margin-top: 10px; font-size: 0.8rem; color: #aaa;" id="clock">00:00:00</div>
+    </div>
+
+    <audio id="adhan-audio" preload="auto">
+        <source src="https://media.blubrry.com/muslim_central_quran/podcasts.qurancentral.com/adhan/makkah/Adhan-Makkah-2.mp3" type="audio/mpeg">
+        Ваш браузер не поддерживает аудио.
+    </audio>
+
+    <script>
+        /* --- JAVASCRIPT LOGIC --- */
+        
+        // Переменные состояния
+        let prayerTimes = {};
+        let isAdhanEnabled = false;
+        let lastPlayedTime = ""; // Чтобы не проигрывать азан много раз в одну и ту же минуту
+
+        // DOM элементы
+        const elLocation = document.getElementById('location-text');
+        const elLoader = document.getElementById('loader');
+        const elToggle = document.getElementById('adhan-toggle');
+        const audioPlayer = document.getElementById('adhan-audio');
+        const elClock = document.getElementById('clock');
+        
+        // Ключи намазов, которые нам интересны (соответствуют ключам API AlAdhan)
+        const prayersOfInterest = ['Fajr', 'Dhuhr', 'Asr', 'Maghrib', 'Isha'];
+
+        // 1. Инициализация
+        window.onload = function() {
+            // Восстанавливаем настройку азана, если была сохранена (опционально, используем localStorage)
+            const savedSetting = localStorage.getItem('adhanEnabled');
+            if(savedSetting === 'true') {
+                elToggle.checked = true;
+                isAdhanEnabled = true;
+            }
+
+            requestLocation();
+            startClock();
+        };
+
+        // 2. Обработчик переключателя
+        elToggle.addEventListener('change', function() {
+            isAdhanEnabled = this.checked;
+            localStorage.setItem('adhanEnabled', isAdhanEnabled);
+            
+            // Важно: Мобильные браузеры блокируют автовоспроизведение. 
+            // Это действие (клик) "разблокирует" аудио для будущего воспроизведения.
+            if(isAdhanEnabled) {
+                audioPlayer.load(); // Подготовка
+                // Можно проиграть тишину или короткий звук для теста, но здесь просто load()
+            } else {
+                audioPlayer.pause();
+                audioPlayer.currentTime = 0;
+            }
+        });
+
+        // 3. Получение геолокации
+        function requestLocation() {
+            elLoader.style.display = 'block';
+            
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lon = position.coords.longitude;
+                        elLocation.innerText = `Координаты получены. Загрузка данных...`;
+                        fetchPrayerTimes(lat, lon);
+                    },
+                    (error) => {
+                        elLoader.style.display = 'none';
+                        elLocation.innerText = "Ошибка гео: " + getGeoError(error);
+                        // Фолбэк (например, координаты Мекки или Москвы по умолчанию)
+                        // fetchPrayerTimes(55.75, 37.61); 
+                    },
+                    { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+                );
+            } else {
+                elLoader.style.display = 'none';
+                elLocation.innerText = "Геолокация не поддерживается устройством.";
+            }
+        }
+
+        function getGeoError(error) {
+            switch(error.code) {
+                case error.PERMISSION_DENIED: return "Доступ запрещен.";
+                case error.POSITION_UNAVAILABLE: return "Позиция недоступна.";
+                case error.TIMEOUT: return "Время ожидания истекло.";
+                default: return "Неизвестная ошибка.";
+            }
+        }
+
+        // 4. Запрос к API (AlAdhan)
+        function fetchPrayerTimes(lat, lon) {
+            const date = new Date();
+            // Формат DD-MM-YYYY для API
+            const dateStr = `${date.getDate()}-${date.getMonth()+1}-${date.getFullYear()}`;
+            
+            // method=2 (ISNA) или method=3 (Muslim World League). Можно менять.
+            const url = `https://api.aladhan.com/v1/timings/${dateStr}?latitude=${lat}&longitude=${lon}&method=2`;
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    elLoader.style.display = 'none';
+                    elLocation.innerText = data.data.meta.timezone; // Показываем таймзону
+                    
+                    const timings = data.data.timings;
+                    updateUI(timings);
+                })
+                .catch(err => {
+                    elLoader.style.display = 'none';
+                    elLocation.innerText = "Ошибка сети.";
+                    console.error(err);
+                });
+        }
+
+        // 5. Обновление интерфейса
+        function updateUI(timings) {
+            prayerTimes = timings; // Сохраняем глобально
+
+            prayersOfInterest.forEach(prayer => {
+                const time = timings[prayer];
+                // Обновляем текст в списке
+                const row = document.getElementById(`row-${prayer}`);
+                if(row) {
+                    row.querySelector('.prayer-time').innerText = time;
+                }
+            });
+
+            checkPrayerStatus(); // Сразу проверяем подсветку
+        }
+
+        // 6. Часы и логика проверки времени
+        function startClock() {
+            setInterval(() => {
+                const now = new Date();
+                // Красивый вывод часов
+                const timeString = now.toLocaleTimeString('ru-RU', { hour12: false });
+                elClock.innerText = timeString;
+
+                // Проверка каждую секунду (для точности), но логика внутри оптимизирована
+                checkPrayerStatus();
+
+            }, 1000);
+        }
+
+        // 7. Проверка текущего намаза и Азана
+        function checkPrayerStatus() {
+            if (Object.keys(prayerTimes).length === 0) return;
+
+            const now = new Date();
+            const currentMinutes = now.getHours() * 60 + now.getMinutes();
+            const currentTimeStr = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+            let activePrayer = null;
+            let minDiff = Infinity;
+
+            // Логика подсветки: ищем намаз, который сейчас идет или ближайший прошедший
+            // Однако часто удобнее подсвечивать "Следующий". 
+            // В ТЗ написано "Подсветка текущего". Обычно это означает время МЕЖДУ намазами.
+            // Например, если сейчас 14:00, а Зухр был в 13:00, то "Текущий" - Зухр.
+            
+            // Преобразуем времена намазов в минуты
+            let timesInMinutes = [];
+            prayersOfInterest.forEach(p => {
+                const [h, m] = prayerTimes[p].split(':').map(Number);
+                timesInMinutes.push({ name: p, mins: h * 60 + m, timeStr: prayerTimes[p] });
+            });
+
+            // Находим текущий интервал
+            // Если время меньше Фаджра -> Иша (прошлого дня, но визуально можно ничего не светить или Иша)
+            // Если время больше Иша -> Иша
+            
+            let found = false;
+            for (let i = 0; i < timesInMinutes.length; i++) {
+                if (currentMinutes >= timesInMinutes[i].mins) {
+                    // Возможно это текущий, проверяем следующий
+                    if (i === timesInMinutes.length - 1) {
+                        // Это последний (Иша)
+                        activePrayer = timesInMinutes[i].name;
+                    } else if (currentMinutes < timesInMinutes[i+1].mins) {
+                        // Мы между этим и следующим
+                        activePrayer = timesInMinutes[i].name;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+            
+            if (!activePrayer && currentMinutes < timesInMinutes[0].mins) {
+                 // Время после полуночи, но до Фаджра -> Технически это Иша, или ожидание Фаджра
+                 activePrayer = 'Isha'; 
+            }
+
+            // Убираем старую подсветку и ставим новую
+            document.querySelectorAll('.prayer-item').forEach(item => item.classList.remove('active'));
+            if (activePrayer) {
+                const activeRow = document.getElementById(`row-${activePrayer}`);
+                if (activeRow) activeRow.classList.add('active');
+            }
+
+            // --- ЛОГИКА АЗАНА ---
+            // Проверяем точное совпадение времени (HH:MM)
+            // Пробегаемся по всем временам намазов
+            prayersOfInterest.forEach(prayer => {
+                const pTime = prayerTimes[prayer]; // "HH:MM"
+                
+                if (pTime === currentTimeStr) {
+                    // Время совпало!
+                    if (lastPlayedTime !== currentTimeStr) {
+                        // Мы еще не играли в эту минуту
+                        if (isAdhanEnabled) {
+                            playAdhan();
+                        }
+                        lastPlayedTime = currentTimeStr; // Запоминаем, что обработали эту минуту
+                    }
+                }
+            });
+        }
+
+        function playAdhan() {
+            console.log("Время намаза! Играем азан...");
+            // Пробуем воспроизвести
+            audioPlayer.currentTime = 0;
+            const playPromise = audioPlayer.play();
+
+            if (playPromise !== undefined) {
+                playPromise.then(_ => {
+                    // Воспроизведение началось
+                })
+                .catch(error => {
+                    console.warn("Автовоспроизведение заблокировано. Пользователь должен был взаимодействовать со страницей ранее.", error);
+                });
+            }
+        }
+
+    </script>
+</body>
+</html>
